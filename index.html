@@ -871,12 +871,36 @@ function collide(x,z,r,ignoreDoors){if(typeof S!=="undefined"&&S.fuses>0&&z>10&&
  if(!ignoreDoors)for(const d of DOORS){if(doorHit(d,x,z,r))return true;}
  for(const s of solids){const dx=Math.max(Math.abs(x-s.x)-s.w/2,0),dz=Math.max(Math.abs(z-s.z)-s.d/2,0);
  if(dx*dx+dz*dz<r*r)return true;}return x<r||z<r||x>W-r||z>D-r;}
+/* foto26: folha nunca prende jogador/Elias — empurra/desliza p/ fora da folha */
+function doorLocal(d,x,z){const dx=x-d.x,dz=z-d.z,cs=Math.cos(d.ry),sn=Math.sin(d.ry);
+ const lx=dx*cs-dz*sn,off=dx*sn+dz*cs,a=d.open*DOOR_SWING;
+ return{u:(lx+.72)*Math.cos(a)+off*Math.sin(a),v:-(lx+.72)*Math.sin(a)+off*Math.cos(a),a,cs,sn};}
+function pushOutOfDoors(o,r){for(const d of DOORS){const L=doorLocal(d,o.x,o.z);
+  if(L.u>-r&&L.u<1.44+r&&Math.abs(L.v)<.07+r){
+   /* desliza em direcao a ponta da folha (sai do arco) + leve normal: nunca prende no canto da dobradica */
+   const du=.14,dv=(L.v>=0?1:-1)*.03;
+   const dlx=Math.cos(L.a)*du-Math.sin(L.a)*dv,doff=Math.sin(L.a)*du+Math.cos(L.a)*dv;
+   const nx=o.x+dlx*L.cs+doff*L.sn,nz=o.z-dlx*L.sn+doff*L.cs;
+   if(!collide(nx,nz,r,true)){o.x=nx;o.z=nz;}
+   else{const dv2=(L.v>=0?1:-1)*(.07+r-Math.abs(L.v)+.01);
+    const dlx2=-Math.sin(L.a)*dv2,doff2=Math.cos(L.a)*dv2;
+    const mx=o.x+dlx2*L.cs+doff2*L.sn,mz=o.z-dlx2*L.sn+doff2*L.cs;
+    if(!collide(mx,mz,r,true)){o.x=mx;o.z=mz;}}}}}
 function updateDoors(dt){for(const d of DOORS){
   const nearP=dist2(P.x,P.z,d.x,d.z)<1.75,nearM=dist2(M.x,M.z,d.x,d.z)<1.9;
   const want=(d.exit?(S.power&&(nearP||nearM)):(nearP||nearM))?1:0;
-  const before=d.open;d.open=clamp(d.open+(want?dt*2.6:-dt*1.8),0,1);
-  if(before<.08&&d.open>=.08&&typeof sCreak==="function")sCreak();}}
-function moveCircle(o,dx,dz,r){if(!collide(o.x+dx,o.z,r))o.x+=dx;if(!collide(o.x,o.z+dz,r))o.z+=dz;}
+  const before=d.open;
+  let cand=clamp(d.open+(want?dt*2.6:-dt*1.8),0,1);
+  /* folha para antes de girar sobre jogador/Elias (nao fecha nem abre em cima) */
+  const saved=d.open;d.open=cand;
+  const hitP=doorHit(d,P.x,P.z,.34),hitM=doorHit(d,M.x,M.z,.34);
+  d.open=saved;
+  const wasP=doorHit(d,P.x,P.z,.34),wasM=doorHit(d,M.x,M.z,.34);
+  if(!want&&((hitP&&!wasP)||(hitM&&!wasM)))cand=before; /* abrindo: folha empurra/desliza via pushOutOfDoors */
+  d.open=cand;
+  if(before<.08&&d.open>=.08&&typeof sCreak==="function")sCreak();}
+ pushOutOfDoors(P,.34);pushOutOfDoors(M,.34);}
+function moveCircle(o,dx,dz,r){pushOutOfDoors(o,r);if(!collide(o.x+dx,o.z,r))o.x+=dx;if(!collide(o.x,o.z+dz,r))o.z+=dz;pushOutOfDoors(o,r);}
 function los(x1,z1,x2,z2){const steps=Math.ceil(dist2(x1,z1,x2,z2)/.18);
  for(let i=1;i<steps;i++){const t=i/steps,x=lerp(x1,x2,t),z=lerp(z1,z2,t);
   for(const d of DOORS){if(d.open>=.68)continue;const b=doorBox(d);
@@ -2672,7 +2696,7 @@ function frame(now){requestAnimationFrame(frame);let dt=Math.min(.05,(now-last)/
  render();}
 applyLang();updateHUD();requestAnimationFrame(frame);
 /* hooks de teste (inofensivos) */
-window.LO={S,P,M,DOORS,collide,findPath,updateDoors,los,segFree,FUSES,BATS,memory,reset,interact,takeFuse,useBreaker,msProps,msTypes,spawnHallu,psyEvent,WHISPERS,BEDS,CLINIC,drawClinicProps,drawEnvironment,drawPsyProps,drawHospitalProps,drawHospitalChair,drawArchitectureProps,drawMirror,drawGenerator,KEYS,drawGoreProps,drawViewmodel,playCut,skipCut,cutShotStart,CUT,CUTS,showHeld,clearHeld,openNote,useConfess,animClips,RAFAEL_ANIMS,VS,FS,
+window.LO={S,P,M,DOORS,collide,findPath,updateDoors,pushOutOfDoors,doorHit,moveCircle,los,segFree,FUSES,BATS,memory,reset,interact,takeFuse,useBreaker,msProps,msTypes,spawnHallu,psyEvent,WHISPERS,BEDS,CLINIC,drawClinicProps,drawEnvironment,drawPsyProps,drawHospitalProps,drawHospitalChair,drawArchitectureProps,drawMirror,drawGenerator,KEYS,drawGoreProps,drawViewmodel,playCut,skipCut,cutShotStart,CUT,CUTS,showHeld,clearHeld,openNote,useConfess,animClips,RAFAEL_ANIMS,VS,FS,
  teleport:(x,z,yaw)=>{P.x=x;P.z=z;if(yaw!=null)P.yaw=yaw;},
  setMonster:(x,z)=>{M.x=x;M.z=z;M.path=null;}};
 const qs=new URLSearchParams(location.search);
@@ -2943,6 +2967,26 @@ if(qs.get("selftest")==="1"){const R=[];const step=n=>{for(let i=0;i<n;i++){S.ne
  const promptTouch=$("prompt").textContent;document.body.classList.remove("touch");
  ok("foto24 prompt celular USAR sem [E]",promptTouch.includes("USAR")&&!promptTouch.includes("[E]"));
  ok("foto24 voz sincronizada legenda primeiro",typeof playVoiceSynced==="function"&&typeof preloadVoice==="function");
+ /* foto26: folha nao prende — atravessar todas as portas nos dois sentidos */
+ const traverse=(sx,sz,tx,tz,who)=>{reset();S.power=true;DOORS.forEach(d=>d.open=0);
+  const o=who==="M"?M:P;o.x=sx;o.z=sz;
+  if(who==="M"){P.x=2;P.z=12;}else{M.x=30;M.z=4;}
+  for(let i=0;i<700;i++){updateDoors(1/30);const dx=tx-o.x,dz=tz-o.z,dd=Math.hypot(dx,dz);
+   if(dd<.32)return true;moveCircle(o,dx/dd*3.1/30,dz/dd*3.1/30,.34);}
+  return Math.hypot(tx-o.x,tz-o.z)<.55;};
+ const doorPairs=[[5,12,5,8],[18,12,18,8],[30,12,30,8],[5,12,5,16],[18,12,18,16],[30,12,30,16]];
+ ok("foto26 jogador atravessa 6 portas ida e volta sem prender",
+  doorPairs.every(p=>traverse(p[0],p[1],p[2],p[3],"P")&&traverse(p[2],p[3],p[0],p[1],"P")));
+ ok("foto26 Elias atravessa portas ida e volta sem prender",
+  doorPairs.every(p=>traverse(p[0],p[1],p[2],p[3],"M")&&traverse(p[2],p[3],p[0],p[1],"M")));
+ ok("foto26 saida leste alcanca vao e volta sem prender",
+  traverse(33.5,12,35.45,12,"P")&&traverse(35.45,12,33.5,12,"P"));
+ reset();DOORS.forEach(d=>d.open=0);P.x=18;P.z=10;M.x=30;M.z=4;
+ for(let i=0;i<240;i++){updateDoors(1/30);moveCircle(P,0,3.1/30,.34);}
+ ok("foto26 dentro da folha: empurra/desliza e sai (nao preso)",P.z>11.2);
+ reset();DOORS.forEach(d=>d.open=1);P.x=18;P.z=10.6;M.x=30;M.z=4;
+ for(let i=0;i<240;i++){updateDoors(1/30);moveCircle(P,0,-3.1/30,.34);}
+ ok("foto26 porta aberta nao fecha sobre jogador no vao",P.z<9.4);
  const el=document.createElement("pre");el.id="selftest";el.textContent=R.join("\n");
  el.style.cssText="position:fixed;inset:0;z-index:99;background:#000;color:#0f0;padding:20px;font-size:20px";
  document.body.appendChild(el);console.log(R.join(" | "));}
