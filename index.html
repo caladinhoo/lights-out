@@ -1081,7 +1081,7 @@ FUSES[0].z=4.0;
 const keys={};let joyVec={x:0,y:0},touchRun=false;
 function reset(){S.mode="play";S.playTime=0;S.fuses=0;S.power=false;S.battery=100;S.flash=true;S.blackout=0;
  S.flicker=0;S.nextFlicker=5;S.blink=0;S.nextBlink=16;S.powerT=0;S.deadT=0;S.noteOpen=null;S.stamina=1;
- S.psyT=16;S.psyIdx=0;S.hallu=0;S.mirrorCd=0;S.bellCount=0;S.clockFree=false;S.clockFreeT=0;S.roomMem={};S.ecgFaceT=0;S.breathEchoT=0;S.scareStage=0;S.scareSeenT=0;S.noteReads={};S.chairT=0;S.chairTarget=0;
+ S.psyT=16;S.psyIdx=0;S.hallu=0;S.mirrorCd=0;S.bellCount=0;S.clockFree=false;S.clockFreeT=0;S.roomMem={};S.ecgFaceT=0;S.breathEchoT=0;S.scareStage=0;S.scareSeenT=0;S.scareT=0;S.noteReads={};S.chairT=0;S.chairTarget=0;
  S.monitorFlat=0;S.recPlay=0;S.footN=0;S.glitchT=0;S.tremor=0;S.nameSwap=false;S.paperRed=false;
  S.tvFace=0;S.radioOn=0;S.windowShadow=0;S.lampSwing=0;S.lonely=.25;S.lonelyStage=0;S.rainT=0;S.heldKind=null;S.heldUntil=0;S.bedHallu=0;S.waitHallu=0;S.sheetHallu=0;S.halluCd=0;S.keys=0;S.impactCd=0;S.creakCd=0;S.distortT=0;S.distortCd=55;S.distortN=0;KEYS.forEach(k=>k.taken=false);
  P.x=3;P.z=12;P.yaw=Math.PI/2;P.pitch=0;
@@ -1544,9 +1544,12 @@ function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined"
  const dM=dist2(P.x,P.z,M.x,M.z);
  const toM={x:(M.x-P.x)/Math.max(dM,.001),z:(M.z-P.z)/Math.max(dM,.001)};
  const dot=f.x*toM.x+f.z*toM.z;
- M.seen=level>.25&&dot>.86&&dM<17&&los(P.x,P.z,M.x,M.z);
- const trapped=memoryAt(M.x,M.z)>.55;
- M.frozen=M.seen||trapped||S.playTime<7||S.scareStage===3; /* susto inicial: parado no fim do corredor */
+ /* foto28: observado = feixe aceso + olhar p/ ele + linha de visao.
+    Piscada, apagao/falha e escuro NAO observam: ele anda nesses instantes.
+    Memoria de luz nao congela p/ sempre (era trava no corredor): so
+    encarece a rota e reduz a velocidade ao atravessar. */
+ M.seen=S.blink<=0&&level>.25&&dot>.78&&dM<17&&los(P.x,P.z,M.x,M.z);
+ M.frozen=M.seen||S.playTime<7||S.scareStage===3; /* susto inicial: parado no fim do corredor */
  if(S.power){S.powerT+=dt;M.moving=false;
   if(S.powerT<2.4){M.anim="Scream";}else{M.anim="Death";}
   M.animT+=dt;M.yaw=Math.atan2(P.x-M.x,P.z-M.z);}
@@ -1556,6 +1559,8 @@ function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined"
  else{M.moving=true;M.breathing=false;if(M.anim!=="Walk"){M.anim="Walk";M.animT=0;}
   M.pathT-=dt;if(M.pathT<=0||!M.path||!M.path.length){M.path=findPath(M.x,M.z,P.x,P.z);M.pathT=.45;}
   let speed=1.45+S.fuses*.17+S.lonely*.35;if(level<=.05)speed+=.45;if(S.blackout>0)speed+=.5;
+  if(S.blink>0)speed+=1.15; /* piscada: avanco curto e visivel */
+  speed*=1-clamp(memoryAt(M.x,M.z)-.35,0,.65)*.55; /* luz lembrada segura, nao trava */
   M.animT+=dt*(speed/1.45);
   if(M.path&&M.path.length>1){while(M.path.length>1&&dist2(M.x,M.z,M.path[1].x,M.path[1].z)<.30)M.path.shift();
    const tgt=M.path[Math.min(1,M.path.length-1)],dx=tgt.x-M.x,dz=tgt.z-M.z,dd=Math.max(Math.hypot(dx,dz),.001);
@@ -1563,13 +1568,26 @@ function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined"
    M.yaw=Math.atan2(dx,dz);
    M.stuckT=(M.stuckT||0)+dt;
    if(M.stuckT>.55){const moved=dist2(M.x,M.z,M.lastX??M.x,M.lastZ??M.z);
-    if(moved<.06){M.path=findPath(M.x,M.z,P.x,P.z);M.pathT=.45;
-     const px=-dz/dd,pz=dx/dd,side=(M.sideFlip=(M.sideFlip||1)*-1);
-     moveCircle(M,px*side*.22,pz*side*.22,.30);}
+    if(moved<.06){/* foto28 anti-trava: sonda rumos ate sair do canto/porta */
+     const ux=(P.x-M.x)/Math.max(dM,.001),uz=(P.z-M.z)/Math.max(dM,.001);
+     for(const a of[.7,-.7,1.4,-1.4,0,2.1,-2.1,2.8,-2.8]){
+      const ca=Math.cos(a),sa=Math.sin(a),bx=M.x,bz=M.z;
+      moveCircle(M,(ux*ca-uz*sa)*.30,(ux*sa+uz*ca)*.30,.30);
+      if(dist2(M.x,M.z,bx,bz)>.08)break;}
+     M.path=findPath(M.x,M.z,P.x,P.z);M.pathT=.45;}
     M.stuckT=0;M.lastX=M.x;M.lastZ=M.z;}}
-  else if(dM<2.2){const dx=P.x-M.x,dz=P.z-M.z,dd=Math.max(dM,.001);
-   moveCircle(M,dx/dd*speed*dt,dz/dd*speed*dt,.34);M.yaw=Math.atan2(dx,dz);}
-  else{M.moving=false;M.anim="Idle";M.yaw=Math.atan2(P.x-M.x,P.z-M.z);}
+  else{/* foto28: sem rota NUNCA vira idle parado. Direcao direta com
+     sondagem de desvios (8 rumos) ate achar passo livre rumo ao jogador;
+     portas abrem por proximidade e a folha empurra/desliza (foto26). */
+   const dx=P.x-M.x,dz=P.z-M.z,dd=Math.max(dM,.001),ux=dx/dd,uz=dz/dd;
+   let moved=false;
+   for(const a of[0,.55,-.55,1.1,-1.1,1.65,-1.65,2.4,-2.4]){
+    const ca=Math.cos(a),sa=Math.sin(a),vx=ux*ca-uz*sa,vz=ux*sa+uz*ca;
+    const bx=M.x,bz=M.z;
+    moveCircle(M,vx*speed*dt,vz*speed*dt,.30);
+    if(dist2(M.x,M.z,bx,bz)>.001){M.yaw=Math.atan2(vx,vz);moved=true;break;}}
+   if(!moved){M.path=null;M.pathT=0;M.yaw=Math.atan2(dx,dz);}
+   M.moving=true;}
   S.shuffleT-=dt;if(S.shuffleT<=0){S.shuffleT=.75;if(dM<13)sShuffle();}}
  const warn=M.moving&&dM<10.5&&!M.seen;
  $("warn").style.display=warn?"block":"none";$("warn").textContent=T[LANG].warn;
@@ -1621,16 +1639,22 @@ function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined"
  S.tremor=clamp((9.5-dM)/9.5,0,1)*.75+S.lonely*.45+(S.glitchT>0?.5:0);
  /* MEDO RAPIDO primeiros 30s (sem frustrar): luz apaga, campainha longe,
     Elias parado no fim do corredor ensinando que olhar segura ele */
- if(S.mode==="play"&&S.fuses===0&&P.x<9&&S.playTime<32){
+ /* foto28 CAUSA RAIZ do "parado no corredor": o estagio 3 so avancava com
+    P.x<9; se o jogador avancava pelo corredor, scareStage ficava 3 p/ sempre
+    e M.frozen nunca soltava. Agora o estagio 3 roda em qualquer posicao,
+    com relogio proprio: observado 3s, ou 10s de susto, ou jogador perto
+    demais -> some p/ o leito 7 e volta a cacar sem ser observado. */
+ if(S.mode==="play"&&S.scareStage===3){
+  S.scareT=(S.scareT||0)+dt;if(M.seen)S.scareSeenT+=dt;
+  if(S.scareSeenT>3||S.scareT>10||dM<5.5){S.scareStage=4;S.scareT=0;M.x=19.2;M.z=3.9;M.path=null;M.frozen=false;sStatic();
+   subtitle(L3("Sumiu. Ele só anda quando você não olha.","Gone. He only walks when you are not looking.","Desapareció. Solo camina cuando no miras."),3.6);}}
+ else if(S.mode==="play"&&S.fuses===0&&P.x<9&&S.playTime<32){
   if(S.scareStage===0&&S.playTime>3){S.scareStage=1;S.blackout=1.4;sBuzz();
    subtitle(L3("A luz apagou. De novo. 03:17.","The lights went out. Again. 03:17.","La luz se apagó. Otra vez. 03:17."),3.4);}
   else if(S.scareStage===1&&S.playTime>8){S.scareStage=2;sBell();setTimeout(sBell,700);
    subtitle(L3("Uma campainha, longe. Do leito 7.","A bell, far away. From bed 7.","Un timbre, lejos. De la cama 7."),3.4);}
-  else if(S.scareStage===2&&S.playTime>14){S.scareStage=3;M.x=22;M.z=12;M.path=null;M.frozen=true;M.moving=false;sWhisper();
-   subtitle(L3("Ele está parado no fim do corredor. Olhar pra ele segura ele. Não pisca.","He is standing at the end of the corridor. Looking at him holds him. Don't blink.","Está parado al final del pasillo. Mirarlo lo detiene. No parpadees."),4.6);}
-  else if(S.scareStage===3){if(M.seen)S.scareSeenT+=dt;
-   if(S.scareSeenT>3||S.playTime>27){S.scareStage=4;M.x=19.2;M.z=3.9;M.path=null;sStatic();
-    subtitle(L3("Sumiu. Ele só anda quando você não olha.","Gone. He only walks when you are not looking.","Desapareció. Solo camina cuando no miras."),3.6);}}}
+  else if(S.scareStage===2&&S.playTime>14){S.scareStage=3;S.scareT=0;S.scareSeenT=0;M.x=22;M.z=12;M.path=null;M.frozen=true;M.moving=false;sWhisper();
+   subtitle(L3("Ele está parado no fim do corredor. Olhar pra ele segura ele. Não pisca.","He is standing at the end of the corridor. Looking at him holds him. Don't blink.","Está parado al final del pasillo. Mirarlo lo detiene. No parpadees."),4.6);}}
  /* MEMORIAS POR SALA: cada sala guarda um pedaco da noite (1x por partida) */
  if(S.mode==="play"&&S.playTime>10&&!S.noteOpen){
   const roomMem=(key,cond,pt,en,es,snd)=>{if(cond&&!S.roomMem[key]){S.roomMem[key]=1;subtitle(L3(pt,en,es),4.6);snd();}};
@@ -3013,6 +3037,25 @@ if(qs.get("selftest")==="1"){const R=[];const step=n=>{for(let i=0;i<n;i++){S.ne
   CUTS.intro.slice(0,3).every(sh=>sh.pt&&sh.en&&sh.es&&sh.es!==sh.en)&&CUTS.intro[11].pt.includes("Quem"));
  playCut("intro");CUT.idx=0;CUT.t=2.5;const entMid=cutCam().actors[0];
  ok("foto27 Rafael se move no plano (interpolacao)",entMid.x>33.85&&entMid.x<35.35&&$("skip").style.display==="block");skipCut();
+ /* foto28: Elias nunca trava parado no corredor */
+ reset();S.mode="play";S.playTime=15;P.x=14;P.z=12;P.yaw=Math.PI/2;S.scareStage=3;S.scareT=0;S.scareSeenT=0;M.x=22;M.z=12;M.path=null;
+ for(let i=0;i<150;i++)update(1/30);
+ ok("foto28 susto solta mesmo com jogador avancado no corredor (P.x>=9)",S.scareStage===4);
+ reset();S.mode="play";S.playTime=40;S.scareStage=4;S.flash=true;P.x=10;P.z=12;P.yaw=Math.PI/2;M.x=16;M.z=12;M.path=null;memory.fill(0);
+ const br28=M.breathPhase;for(let i=0;i<60;i++)update(1/30);
+ ok("foto28 observado no feixe: congela respirando",M.frozen&&M.breathing&&Math.abs(M.x-16)<.01&&M.breathPhase>br28);
+ S.blink=10;const bx28=M.x;for(let i=0;i<15;i++){S.blink=10;update(1/30);}
+ ok("foto28 piscada: anda mesmo olhando p/ ele",M.x<bx28-.25);
+ reset();S.mode="play";S.playTime=40;S.scareStage=4;S.flash=false;P.x=10;P.z=12;P.yaw=Math.PI/2;M.x=20;M.z=12;M.path=null;memory.fill(0);
+ for(let i=0;i<150;i++)update(1/30);
+ ok("foto28 escuro: anda pelo corredor rumo ao jogador",M.x<18.2&&M.moving);
+ reset();S.mode="play";S.playTime=40;S.scareStage=4;S.flash=false;P.x=6;P.z=12;P.yaw=-Math.PI/2;M.x=22;M.z=12;M.path=null;
+ for(let i=0;i<60;i++)paintMemory(22,12,2.4,1);
+ const mem28=memoryAt(M.x,M.z);for(let i=0;i<240;i++)update(1/30);
+ ok("foto28 memoria de luz nao trava: sai da luz lembrada",mem28>.55&&dist2(M.x,M.z,22,12)>1.2);
+ reset();S.mode="play";S.playTime=40;S.scareStage=4;S.flash=false;P.x=30;P.z=18;P.yaw=0;M.x=18;M.z=5;M.path=null;memory.fill(0);
+ for(let i=0;i<1200&&dist2(M.x,M.z,P.x,P.z)>1.4;i++)update(1/30);
+ ok("foto28 rota longa c/ portas/obstaculos chega sem travar",dist2(M.x,M.z,P.x,P.z)<=2.0);
  const el=document.createElement("pre");el.id="selftest";el.textContent=R.join("\n");
  el.style.cssText="position:fixed;inset:0;z-index:99;background:#000;color:#0f0;padding:20px;font-size:20px";
  document.body.appendChild(el);console.log(R.join(" | "));}
