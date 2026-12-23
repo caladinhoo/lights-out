@@ -1252,8 +1252,18 @@ const sBell=()=>{tone(1560,.5,"sine",.12,1540);tone(2090,.35,"sine",.05,2070,.02
 function shot(dur,cam,cam2,actors,pt,en,snd){return{dur,cam,cam2:cam2||cam,actors:actors||[],pt,en,es:en,snd};}
 const RAFAEL=(x,z,yaw,lie,anim)=>({type:"rafael",x,z,yaw,lie:!!lie,anim:anim||(lie?"sleep":"idle")});
 const ELIAS=(x,z,yaw,anim,tint)=>({type:"patient",x,z,yaw,anim:anim||"Idle",tint});
+const RAFAELM=(x,z,x2,z2,yaw,yaw2,anim)=>({type:"rafael",x,z,x2,z2,yaw,yaw2:yaw2??yaw,lie:false,anim:anim||"walk"}); /* foto27: ator anda de (x,z) a (x2,z2) no plano */
 const CUTS={
  intro:[
+  shot(5,[31.7,12,Math.PI/2,-.04,1.55,1.05],[32.3,12,Math.PI/2,-.04,1.52,1.05],[RAFAELM(35.35,12,33.85,12,-Math.PI/2,-Math.PI/2,"walk")],
+   "Clínica Santa Vigília. Rafael chega para o terceiro plantão seguido.",
+   "Santa Vigilia Clinic. Rafael arrives for his third shift in a row.","knock"),
+  shot(5,[12.6,13.35,-.38,-.06,1.55,1.05],[11.9,13.25,-.34,-.06,1.52,1.05],[RAFAELM(13.4,11.15,10.9,11.15,-Math.PI/2,-Math.PI/2,"walk")],
+   "Ele conhece cada corredor. Naquela noite, só queria que as horas passassem.",
+   "He knows every corridor. That night, he only wanted the hours to pass.","breath"),
+  shot(5,[9.9,13.35,-.72,-.08,1.55,1.05],[9.35,13.25,-.68,-.08,1.52,1.05],[RAFAELM(8.6,11.2,7.05,11.05,-Math.PI/2,.35,"walk")],
+   "Bate o ponto. Às 03:17, a luz vai apagar — e a campainha vai chamar.",
+   "He clocks in. At 03:17, the lights will go out — and the call bell will ring.","bell"),
   shot(8,[4.42,21.28,.47,-.13,1.40,1.00],[4.50,21.18,.45,-.12,1.38,1.00],[RAFAEL(5,19.65,-.47,false,"sit")],
    "Clínica Santa Vigília. Terceiro plantão seguido de Rafael, enfermeiro da noite. 03:17.",
    "Santa Vigilia Clinic. Rafael's third night shift in a row. 03:17.","tick"),
@@ -1397,7 +1407,10 @@ const CUTS={
    "The night starts over. Now Rafael is the patient — and Elias, the nurse who never comes.","bell")]};
 
 const CUTS_ES={
- intro:["Clínica Santa Vigília. Tercer turno seguido de Rafael, enfermero de noche. 03:17.",
+ intro:["Clínica Santa Vigília. Rafael llega para su tercer turno seguido.",
+  "Conoce cada pasillo. Esa noche, solo quería que las horas pasaran.",
+  "Marca el punto. A las 03:17, la luz se apagará — y el timbre llamará.",
+  "Clínica Santa Vigília. Tercer turno seguido de Rafael, enfermero de noche. 03:17.",
   "En el informe de esa noche, una sola frase: “presente durante todo el turno”.",
   "Elias, 68, profesor jubilado. Trajo un libro de poemas y pidió no cerrar la cortina: quería ver la puerta.",
   "03:17. Apagón. Desde la cama 7, un sonido pequeño y paciente: tin. … Tin. … Tin.",
@@ -1462,7 +1475,7 @@ function playCut(name,cb){CUT.active=true;CUT.name=name;CUT.shots=CUTS[name];
  $("cut").style.display="flex";$("skip").style.display="block";cutShotStart();}
 function cutShotStart(){const sh=CUT.shots[CUT.idx];if(!sh)return endCut();
  $("cuttext").textContent=sh[LANG];$("cuthint").textContent=T[LANG].cutHint;
- const vk={intro:[8,0],fuse0:[4,1],fuse1:[3,2],fuse2:[1,3],confess:[1,4]}[CUT.name];
+ const vk={intro:[11,0],fuse0:[4,1],fuse1:[3,2],fuse2:[1,3],confess:[1,4]}[CUT.name];
  if(vk&&CUT.idx===vk[0])playVoiceSynced(vk[1],CUT.name,CUT.idx);
  if(vk&&CUT.idx===vk[0]-1)preloadVoice(vk[1]);
  const snd={bell:sBell,whisper:sWhisper,knock:()=>sKnock(3),buzz:sBuzz,drip:sDrip,
@@ -1482,7 +1495,8 @@ function cutCam(){const sh=CUT.shots[CUT.idx];if(!sh)return null;
  return{x:lerp(sh.cam[0],sh.cam2[0],e),z:lerp(sh.cam[1],sh.cam2[1],e),
   yaw:lerp(sh.cam[2],sh.cam2[2],e),pitch:lerp(sh.cam[3]||0,sh.cam2[3]||0,e),
   eyeY:lerp(sh.cam[4]||1.62,sh.cam2[4]||sh.cam[4]||1.62,e),
-  fov:lerp(sh.cam[5]||1.25,sh.cam2[5]||sh.cam[5]||1.25,e),actors:sh.actors};}
+  fov:lerp(sh.cam[5]||1.25,sh.cam2[5]||sh.cam[5]||1.25,e),
+  actors:sh.actors.map(a=>a.x2==null?a:{...a,x:lerp(a.x,a.x2,e),z:lerp(a.z,a.z2,e),yaw:lerp(a.yaw,a.yaw2??a.yaw,e)})};}
 /* atualização */
 function forward(){return{x:Math.sin(P.yaw),z:-Math.cos(P.yaw)};}
 function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined")updateDoors(dt);
@@ -2711,11 +2725,14 @@ if(qs.get("auto")==="1"){reset();
  if(qs.get("view")==="office"){P.x=8.6;P.z=21.6;P.yaw=-0.9;M.x=3;M.z=16;}
  if(qs.get("view")==="elias"){P.x=10.6;P.z=12;P.yaw=Math.PI/2;M.x=30;M.z=4;S.hx=13.4;S.hz=12;S.hyaw=-Math.PI/2;S.hallu=99;S.playTime=30;S.flash=false;}
  if(qs.get("view")==="intro"){$("menu").style.display="none";document.body.classList.remove("menu");playCut("intro");CUT.t=3;}
+ if(qs.get("view")==="entrada2"){$("menu").style.display="none";document.body.classList.remove("menu");playCut("intro");CUT.idx=1;CUT.t=2.5;cutShotStart();}
+ if(qs.get("view")==="entrada3"){$("menu").style.display="none";document.body.classList.remove("menu");playCut("intro");CUT.idx=2;CUT.t=4.2;cutShotStart();}
+ if(qs.get("view")==="dormindo"){$("menu").style.display="none";document.body.classList.remove("menu");playCut("intro");CUT.idx=3;CUT.t=3;cutShotStart();}
  if(qs.get("view")==="cutfuse"){$("menu").style.display="none";document.body.classList.remove("menu");
   subtitle("MEMORIA teste sobreposta");$("prompt").style.display="block";$("prompt").textContent="[E] pegar pilhas";
   playCut("fuse0");CUT.idx=4;CUT.t=2;cutShotStart();}
  if(qs.get("view")==="cutfinal"){$("menu").style.display="none";document.body.classList.remove("menu");S.power=true;playCut("confess");CUT.t=2;}
- if(qs.get("view")==="cutpull"){$("menu").style.display="none";document.body.classList.remove("menu");playCut("intro");CUT.idx=4;CUT.t=6;cutShotStart();}
+ if(qs.get("view")==="cutpull"){$("menu").style.display="none";document.body.classList.remove("menu");playCut("intro");CUT.idx=7;CUT.t=6;cutShotStart();}
  if(qs.get("view")==="distort"){P.x=8;P.z=12;P.yaw=Math.PI/2;M.x=17;M.z=12;S.playTime=60;S.lonely=.9;S.bellCount=9;S.distortT=1.8;S.distortCd=110;S.distortHold=true;S.lonelyStage=3;subtitle(L3("As paredes estão respirando. O corredor esticou — ou é a solidão mexendo na sua cabeça, Rafael?","The walls are breathing. The corridor stretched — or is loneliness bending your head, Rafael?","Las paredes respiran. El pasillo se estiró — ¿o es la soledad torciendo tu cabeza, Rafael?"),4);}
  if(qs.get("view")==="hallu"){P.x=8;P.z=12;P.yaw=Math.PI/2;M.x=30;M.z=4;S.playTime=30;spawnHallu(false);S.hallu=99;}
  if(qs.get("view")==="ward"){P.x=18;P.z=8.7;P.yaw=0;P.pitch=-.14;M.x=30;M.z=4;}
@@ -2782,7 +2799,7 @@ if(qs.get("selftest")==="1"){const R=[];const step=n=>{for(let i=0;i<n;i++){S.ne
  ok("Elias: clips do pack (Idle/Walk/Scream/Death/Attack)",
   ["Idle","Walk","Scream","Death","Attack_A"].every(k=>!!animClips[k]));
  ok("Rafael: animação procedural (sem esqueleto no GLB)",RAFAEL_ANIMS.length>=5);
- ok("cutscenes 45-90s",Object.keys(CUTS).every(k=>cutDur(k)>=45&&cutDur(k)<=90));
+ ok("cutscenes 45-90s (intro foto27 ate 100s c/ entrada)",Object.keys(CUTS).every(k=>cutDur(k)>=45&&cutDur(k)<=(k==="intro"?100:90)));
  reset();S.power=true;P.x=28.6;P.z=17.6;useConfess();skipCut();
  ok("final bom confissão + relógio sai das 03:17",S.mode==="end"&&S.ending==="true"&&S.clockFree&&clockMinutes()>=17);
  S.time+=10;ok("relógio anda depois da confissão",clockMinutes()>19);
@@ -2921,8 +2938,8 @@ if(qs.get("selftest")==="1"){const R=[];const step=n=>{for(let i=0;i<n;i++){S.ne
  ok("sem caixas no corredor (so deposito) e rota livre",
   !collide(15,10.8,.3)&&!collide(1,13.2,.3)&&!collide(33.5,13.25,.3)&&!!findPath(3,12,34.8,12));
  ok("Rafael sentado dormindo + ajoelhado no gravador (planos fechados)",
-  RAFAEL_ANIMS.includes("sit")&&CUTS.intro[0].actors[0].anim==="sit"&&
-  Math.hypot(CUTS.intro[0].cam[0]-5,CUTS.intro[0].cam[1]-19.65)<2.6&&
+  RAFAEL_ANIMS.includes("sit")&&CUTS.intro[3].actors[0].anim==="sit"&&
+  Math.hypot(CUTS.intro[3].cam[0]-5,CUTS.intro[3].cam[1]-19.65)<2.6&&
   CUTS.confess[0].actors[0].anim==="kneel"&&
   Math.hypot(CUTS.confess[0].actors[0].x-28.6,CUTS.confess[0].actors[0].z-16.6)<1.3&&
   Math.hypot(CUTS.confess[0].cam[0]-29.6,CUTS.confess[0].cam[1]-17.3)<2.6);
@@ -2930,7 +2947,7 @@ if(qs.get("selftest")==="1"){const R=[];const step=n=>{for(let i=0;i<n;i++){S.ne
  ok("Rafael integro sem deformacao + luz suave + sombra de contato",
   RAFAEL_POSE.sit===6&&RAFAEL_POSE.kneel===5&&!!TEX.blob&&!!$("cutfade")&&
   !VS.includes("headDrop")&&!VS.includes("torso")&&!FS.includes("saturacao")&&!FS.includes("headM")&&
-  CUTS.intro[0].cam[5]<1.25&&Math.hypot(CUTS.intro[4].cam2[0]-5,CUTS.intro[4].cam2[1]-19.65)>3.5);
+  CUTS.intro[3].cam[5]<1.25&&Math.hypot(CUTS.intro[7].cam2[0]-5,CUTS.intro[7].cam2[1]-19.65)>3.5);
  reset();S.mode="play";S.playTime=60;S.lonely=.9;S.bellCount=9;S.distortCd=0;P.x=8;P.z=12;M.x=30;M.z=4;
  for(let i=0;i<10&&S.distortT<=0;i++)update(1/30);
  const distortOn=S.distortT>0&&S.distortCd>=100;
@@ -2938,7 +2955,7 @@ if(qs.get("selftest")==="1"){const R=[];const step=n=>{for(let i=0;i<n;i++){S.ne
  ok("distorcao so alucinacao rara (solidao/contagem, cooldown longo, volta normal)",
   distortOn&&S.distortT<=0&&S.distortN===1&&VS.includes("distort>0.001"));
  ok("foto23: Clinica Santa Vigilia + menu prontuarios neon",
-  CUTS.intro[0].pt.includes("Santa Vigília")&&!!$("menuCards")&&!!$("menuBell")&&T.pt.story.length<60);
+  CUTS.intro[3].pt.includes("Santa Vigília")&&!!$("menuCards")&&!!$("menuBell")&&T.pt.story.length<60);
  ok("foto23: voz Rafael causal (confessao so no final)",
   typeof playVoice==="function"&&VOICE_PT.length===5&&!!VOICE_EN&&!!VOICE_ES);
  /* foto25: portas visiveis dos dois lados, giro sem atravessar parede, colisao da folha */
@@ -2987,6 +3004,15 @@ if(qs.get("selftest")==="1"){const R=[];const step=n=>{for(let i=0;i<n;i++){S.ne
  reset();DOORS.forEach(d=>d.open=1);P.x=18;P.z=10.6;M.x=30;M.z=4;
  for(let i=0;i<240;i++){updateDoors(1/30);moveCircle(P,0,-3.1/30,.34);}
  ok("foto26 porta aberta nao fecha sobre jogador no vao",P.z<9.4);
+ /* foto27: cutscene de entrada aprovada (porta leste -> corredor -> relogio ponto -> dormindo 03:17) */
+ ok("foto27 entrada: 3 planos Rafael andando + corte p/ dormindo",
+  CUTS.intro.length===14&&CUTS.intro.slice(0,3).every(sh=>sh.actors[0].anim==="walk"&&sh.actors[0].x2<sh.actors[0].x)&&
+  CUTS.intro[0].pt.includes("Santa Vigília")&&CUTS.intro[2].pt.includes("03:17")&&
+  CUTS.intro[3].actors[0].anim==="sit"&&CUTS.intro[3].pt.includes("03:17"));
+ ok("foto27 entrada PT/EN/ES + voz sync no plano da fala (idx11)",
+  CUTS.intro.slice(0,3).every(sh=>sh.pt&&sh.en&&sh.es&&sh.es!==sh.en)&&CUTS.intro[11].pt.includes("Quem"));
+ playCut("intro");CUT.idx=0;CUT.t=2.5;const entMid=cutCam().actors[0];
+ ok("foto27 Rafael se move no plano (interpolacao)",entMid.x>33.85&&entMid.x<35.35&&$("skip").style.display==="block");skipCut();
  const el=document.createElement("pre");el.id="selftest";el.textContent=R.join("\n");
  el.style.cssText="position:fixed;inset:0;z-index:99;background:#000;color:#0f0;padding:20px;font-size:20px";
  document.body.appendChild(el);console.log(R.join(" | "));}
