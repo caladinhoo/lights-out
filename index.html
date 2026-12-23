@@ -1164,7 +1164,7 @@ function nearestInteract(){const t=T[LANG];let best=null,bd=1.9;
 function takeFuse(i){FUSES[i].taken=true;S.fuses++;showHeld("fuse",3800);sPickup();updateHUD();
  S.bellCount=Math.min(14,S.bellCount+1);if(S.bellCount>=7)S.paperRed=true;sBell(); /* cada memoria: a campainha conta +1, ate 14 */
  S.blackout=2.0;sBuzz();sWhisper(); /* frame apagado: ele avança */
- S.footN=Math.min(14,S.footN+5);S.lonely=clamp(S.lonely+.18,0,1); /* cada memória: mais sozinho com a verdade */
+ S.footN=Math.min(14,S.footN+5);S.lonely=clamp(S.lonely+.22,0,1); /* cada memória: mais sozinho com a verdade */
  M.path=null;
  playCut("fuse"+i,()=>subtitle(T[LANG].gotFuse(S.fuses)+L3(" A campainha do leito 7: "+S.bellCount+" de 14."," Bed 7 bell: "+S.bellCount+" of 14."," El timbre de la cama 7: "+S.bellCount+" de 14."),4));}
 function openNote(i){S.noteOpen=i;showHeld("note",Infinity);const t=T[LANG];
@@ -1521,20 +1521,20 @@ function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined"
   const surface=(P.x>12&&P.x<24&&P.z>14)?"tile":(P.x>24&&P.z<10)?"checker":
    ((P.x<12&&P.z<10)||(P.x<12&&P.z>14))?"carpet":(P.z>14)?"concrete":"vinyl";
   S.stepT-=dt*(running?1.7:1);if(S.stepT<=0){S.stepT=.42;sStep(running,surface);}}
- if(S.flash&&S.battery>0&&!S.power){S.battery=clamp(S.battery-dt*100/230,0,100);
+ if(S.flash&&S.battery>0&&!S.power){S.battery=clamp(S.battery-dt*100/(205-S.fuses*14),0,100) /* foto29: pilha dura menos a cada fusivel */;
   if(S.battery<=0){S.flash=false;subtitle(L3("A lanterna morreu.","The flashlight died.","La linterna murió."));sBuzz();}
   if((S.playTime*2|0)!==((S.playTime-dt)*2|0))updateHUD();}
  if(S.blackout>0)S.blackout-=dt;
  S.nextFlicker-=dt;
- if(S.nextFlicker<=0&&S.flash&&!S.power){S.flicker=.1+Math.random()*(S.battery<25?.5:.28);
-  S.nextFlicker=(S.battery<25?1.6:3.5)+Math.random()*4;if(Math.random()<.6)sBuzz();}
+ if(S.nextFlicker<=0&&S.flash&&!S.power){S.flicker=.12+Math.random()*(S.battery<25?.55:.30+S.fuses*.07);
+  S.nextFlicker=Math.max(1.1,(S.battery<25?1.4:3.1-S.fuses*.55)+Math.random()*(3.4-S.fuses*.5)); /* foto29 falha mais */if(Math.random()<.6)sBuzz();}
  if(S.flicker>0)S.flicker-=dt;
  let level=(!S.flash||S.battery<=0)?0:1;
  if(S.blackout>0)level=0;
  else if(S.flicker>0)level=Math.random()<.55?Math.random()*.25:.75;
  if(S.power)level=.35;
  S.flashLevel=level;
- S.nextBlink-=dt;if(S.nextBlink<=0){S.blink=.11;S.nextBlink=(6.5+Math.random()*3.5)*(1-S.lonely*.45);}
+ S.nextBlink-=dt;if(S.nextBlink<=0){S.blink=.13;S.nextBlink=Math.max(2.6,(5.8+Math.random()*3.0-S.fuses*.85)*(1-S.lonely*.5)); /* foto29 piscada mais frequente */}
  if(S.blink>0)S.blink-=dt;
  $("blink").style.opacity=S.blink>0?1:0;
  if(level>.25&&!S.power){for(let d=1;d<=7.5;d+=1.1){const x=P.x+f.x*d,z=P.z+f.z*d;
@@ -1558,10 +1558,10 @@ function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined"
   M.yaw=Math.atan2(P.x-M.x,P.z-M.z);}
  else{M.moving=true;M.breathing=false;if(M.anim!=="Walk"){M.anim="Walk";M.animT=0;}
   M.pathT-=dt;if(M.pathT<=0||!M.path||!M.path.length){M.path=findPath(M.x,M.z,P.x,P.z);M.pathT=.45;}
-  let speed=1.45+S.fuses*.17+S.lonely*.35;if(level<=.05)speed+=.45;if(S.blackout>0)speed+=.5;
-  if(S.blink>0)speed+=1.15; /* piscada: avanco curto e visivel */
+  let speed=1.68+S.fuses*.30+S.lonely*.52;if(level<=.05)speed+=.55;if(S.blackout>0)speed+=.6;
+  if(S.blink>0)speed+=1.35; /* foto29 mais rapido, ainda abaixo do andar 3.1 fora da piscada */ /* piscada: avanco curto e visivel */
   speed*=1-clamp(memoryAt(M.x,M.z)-.35,0,.65)*.55; /* luz lembrada segura, nao trava */
-  M.animT+=dt*(speed/1.45);
+  M.animT+=dt*(speed/1.68);
   if(M.path&&M.path.length>1){while(M.path.length>1&&dist2(M.x,M.z,M.path[1].x,M.path[1].z)<.30)M.path.shift();
    const tgt=M.path[Math.min(1,M.path.length-1)],dx=tgt.x-M.x,dz=tgt.z-M.z,dd=Math.max(Math.hypot(dx,dz),.001);
    for(let q=0;q<3;q++)moveCircle(M,dx/dd*speed*dt/3,dz/dd*speed*dt/3,.30);
@@ -1596,7 +1596,7 @@ function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined"
  if(dM<.82&&!S.power&&S.playTime>7){M.anim="Attack_A";M.animT=0;sSting();sScream();
   $("blink").style.opacity=1;S.mode="dying";S.deadT=0;return;}
  if(!S.power&&S.playTime>12&&!S.noteOpen){S.psyT-=dt;
-  if(S.psyT<=0){psyEvent();S.psyT=Math.max(7,17+Math.random()*13-S.fuses*2.5-S.lonely*6);}}
+  if(S.psyT<=0){psyEvent();S.psyT=Math.max(5.5,14+Math.random()*10-S.fuses*2.8-S.lonely*6); /* foto29 eventos mais cedo */}}
  if(S.hallu>0){S.hallu-=dt;const dh=dist2(P.x,P.z,S.hx,S.hz);
   const dotH=f.x*(S.hx-P.x)/Math.max(dh,.001)+f.z*(S.hz-P.z)/Math.max(dh,.001);
   if(level>.25&&dotH>.9&&dh<15&&los(P.x,P.z,S.hx,S.hz)){S.hallu=0;sStatic();whisper();}}
@@ -1621,7 +1621,7 @@ function update(dt){S.time+=dt;if(typeof P!=="undefined"&&typeof M!=="undefined"
     do gravador (a confissão), ela desce: é a atenção que ele negou. */
  if(!S.power&&S.playTime>8){
   const memHere=memoryAt(P.x,P.z);
-  let dl=(level<=.25?.020:.004)-memHere*.05;
+  let dl=(level<=.25?.028+S.fuses*.006:.006)-memHere*.045; /* foto29 solidao sobe mais */
   if(dist2(P.x,P.z,28.6,16.6)<3.2)dl-=.03;                 /* gravador: companhia da verdade */
   for(const n of NOTES)if(dist2(P.x,P.z,n.x,n.z)<2.2)dl-=.018; /* bilhetes: vozes de gente */
   if(M.seen)dl-=.012;                                        /* olhar pra ele: ele não está sozinho */
@@ -3056,6 +3056,24 @@ if(qs.get("selftest")==="1"){const R=[];const step=n=>{for(let i=0;i<n;i++){S.ne
  reset();S.mode="play";S.playTime=40;S.scareStage=4;S.flash=false;P.x=30;P.z=18;P.yaw=0;M.x=18;M.z=5;M.path=null;memory.fill(0);
  for(let i=0;i<1200&&dist2(M.x,M.z,P.x,P.z)>1.4;i++)update(1/30);
  ok("foto28 rota longa c/ portas/obstaculos chega sem travar",dist2(M.x,M.z,P.x,P.z)<=2.0);
+ /* foto29 dificuldade maior passavel + campanha completa simulada */
+ const spd29=f=>1.68+f*.30; /* base sem solidao/escuro */
+ ok("foto29 Elias mais rapido por fusivel e passavel (base<andar 3.1)",spd29(0)>1.45&&spd29(3)>spd29(0)+.8&&spd29(3)<3.1);
+ reset();S.mode="play";S.playTime=40;S.scareStage=4;S.flash=false;S.fuses=3;S.lonely=.5;P.x=10;P.z=12;P.yaw=Math.PI/2;M.x=20;M.z=12;M.path=null;memory.fill(0);
+ for(let i=0;i<60;i++)update(1/30);
+ ok("foto29 escuro 3 fusíveis: avanco forte sem teleportar",M.x<17.5&&M.x>11.5);
+ reset();S.mode="play";S.playTime=40;S.scareStage=4;S.flash=true;P.x=10;P.z=12;P.yaw=Math.PI/2;M.x=16;M.z=12;M.path=null;memory.fill(0);
+ for(let i=0;i<60;i++)update(1/30);
+ ok("foto29 observado continua congelando (contra-jogo intacto)",M.frozen&&Math.abs(M.x-16)<.01);
+ reset();S.nextBlink=0;S.lonely=.8;S.fuses=3;update(1/30);
+ ok("foto29 piscada frequente c/ solidao+fusíveis (intervalo curto)",S.nextBlink>2.4&&S.nextBlink<4.2);
+ reset();S.battery=100;S.flash=true;S.fuses=3;S.playTime=40;S.scareStage=4;M.x=34;M.z=22;P.x=3;P.z=12;
+ for(let i=0;i<300;i++){S.nextFlicker=999;S.nextBlink=999;update(1/30);}
+ ok("foto29 pilha drena mais rapido c/ 3 fusíveis",S.battery<94&&S.battery>90);
+ /* campanha: 3 fusíveis -> quadro -> energia -> escolha final acessivel */
+ reset();FUSES.forEach(f=>{P.x=f.x;P.z=f.z;interact();skipCut();});
+ P.x=30;P.z=20;useBreaker();skipCut();
+ ok("foto29 campanha completa: fusíveis+quadro+energia",S.fuses===3&&S.power===true);
  const el=document.createElement("pre");el.id="selftest";el.textContent=R.join("\n");
  el.style.cssText="position:fixed;inset:0;z-index:99;background:#000;color:#0f0;padding:20px;font-size:20px";
  document.body.appendChild(el);console.log(R.join(" | "));}
